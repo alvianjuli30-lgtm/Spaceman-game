@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spaceman Pro - Anti Crash System</title>
+    <style>
+        :root {
+            --bg-dark: #0b1018;
+            --card-bg: #161d29;
+            --primary: #00d2ff;
+            --win: #00e676;
+            --loss: #ff5252;
+            --accent: #ffcc00;
+        }
+
+        body { 
+            background: var(--bg-dark); 
+            color: white; 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            display: flex; 
+            justify-content: center; 
+            padding: 20px;
+            margin: 0;
+        }
+
+        .container { 
+            max-width: 450px; 
+            width: 100%;
+            background: var(--card-bg); 
+            padding: 25px; 
+            border-radius: 24px; 
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6); 
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            background: rgba(255,255,255,0.05);
+            padding: 10px 15px;
+            border-radius: 12px;
+        }
+
+        #multiplier { 
+            font-size: 64px; 
+            color: var(--primary); 
+            font-weight: 800;
+            margin: 20px 0;
+            text-shadow: 0 0 20px rgba(0, 210, 255, 0.4);
+        }
+
+        canvas { 
+            background: #080c12; 
+            border-radius: 16px; 
+            width: 100%; 
+            height: 200px; 
+            margin-bottom: 20px;
+            border: 1px solid #252e3d;
+        }
+
+        .main-btn { 
+            width: 100%; 
+            padding: 18px; 
+            font-size: 20px; 
+            border-radius: 12px; 
+            border: none; 
+            cursor: pointer; 
+            font-weight: bold; 
+            transition: 0.2s;
+        }
+
+        #startBtn { background: var(--win); color: #004d40; }
+        #cashOutBtn { background: var(--accent); color: #000; display: none; }
+        
+        .auto-label {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #8892b0;
+            display: block;
+            text-align: left;
+        }
+
+        .auto-controls { 
+            display: flex; 
+            gap: 8px; 
+            margin-top: 8px; 
+        }
+
+        .auto-btn { 
+            background: #252e3d; 
+            color: #8892b0; 
+            padding: 10px; 
+            font-size: 13px; 
+            flex: 1; 
+            cursor: pointer; 
+            border: 1px solid transparent;
+            border-radius: 8px;
+            transition: 0.3s;
+        }
+
+        .auto-btn.active { 
+            border-color: var(--primary); 
+            color: var(--primary);
+            background: rgba(0, 210, 255, 0.1);
+        }
+
+        .history-list { 
+            display: flex; 
+            gap: 10px; 
+            overflow-x: auto; 
+            padding: 15px 0; 
+            margin-top: 15px;
+            scrollbar-width: none;
+        }
+
+        .history-item { 
+            padding: 6px 15px; 
+            border-radius: 50px; 
+            font-size: 13px; 
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .bg-win { background: rgba(0, 230, 118, 0.2); color: var(--win); }
+        .bg-loss { background: rgba(255, 82, 82, 0.2); color: var(--loss); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <span>💰 <b id="balance">1000</b></span>
+        <span style="color: #8892b0;">Bet: <b>100</b></span>
+    </div>
+
+    <div id="multiplier">1.00x</div>
+    <canvas id="gameCanvas" width="400" height="200"></canvas>
+    
+    <button id="startBtn" class="main-btn" onclick="startGame()">TERBANG</button>
+    <button id="cashOutBtn" class="main-btn" onclick="cashOut()">AMBIL UNTUNG</button>
+
+    <span class="auto-label">Auto Cash Out (Strategi Aman):</span>
+    <div class="auto-controls">
+        <button class="auto-btn" onclick="setAuto(0.5, this)">50% Safe</button>
+        <button class="auto-btn" onclick="setAuto(0.7, this)">70% Safe</button>
+        <button class="auto-btn" onclick="setAuto(0.9, this)">90% Safe</button>
+    </div>
+
+    <div class="history-list" id="historyList"></div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const multDisplay = document.getElementById('multiplier');
+    const balanceDisplay = document.getElementById('balance');
+    const historyList = document.getElementById('historyList');
+    const startBtn = document.getElementById('startBtn');
+    const cashOutBtn = document.getElementById('cashOutBtn');
+
+    let balance = 1000;
+    let multiplier = 1.00;
+    let isFlying = false;
+    let crashPoint = 0;
+    let autoTargetPercent = null;
+
+    function setAuto(percent, el) {
+        document.querySelectorAll('.auto-btn').forEach(b => b.classList.remove('active'));
+        if(autoTargetPercent === percent) {
+            autoTargetPercent = null;
+        } else {
+            autoTargetPercent = percent;
+            el.classList.add('active');
+        }
+    }
+
+    function addHistory(val, isWin) {
+        const item = document.createElement('div');
+        item.className = `history-item ${isWin ? 'bg-win' : 'bg-loss'}`;
+        item.innerText = val.toFixed(2) + 'x';
+        historyList.prepend(item);
+    }
+
+    function startGame() {
+        if (balance < 100) return alert("Saldo tidak cukup!");
+        
+        balance -= 100;
+        balanceDisplay.innerText = balance;
+        isFlying = true;
+        multiplier = 1.00;
+        multDisplay.style.color = "var(--primary)";
+        
+        // Logika Random Crash
+        crashPoint = (1.1 + Math.random() * 5).toFixed(2);
+        
+        startBtn.style.display = 'none';
+        cashOutBtn.style.display = 'block';
+        
+        animate();
+    }
+
+    function cashOut() {
+        if (!isFlying) return;
+        let win = Math.floor(100 * multiplier);
+        balance += win;
+        balanceDisplay.innerText = balance;
+        addHistory(multiplier, true);
+        finishGame();
+    }
+
+    function finishGame() {
+        isFlying = false;
+        startBtn.style.display = 'block';
+        cashOutBtn.style.display = 'none';
+        autoTargetPercent = null;
+        document.querySelectorAll('.auto-btn').forEach(b => b.classList.remove('active'));
+    }
+
+    function animate() {
+        if (!isFlying) return;
+
+        multiplier += 0.01 * (1 + multiplier * 0.1);
+        multDisplay.innerText = multiplier.toFixed(2) + "x";
+
+        // Cek Auto Cash Out
+        if (autoTargetPercent && multiplier >= (crashPoint * autoTargetPercent)) {
+            cashOut();
+            return;
+        }
+
+        // Gambar Canvas
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = "var(--primary)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 200);
+        let posX = (multiplier - 1) * 60;
+        let posY = 200 - ((multiplier - 1) * 35);
+        ctx.lineTo(posX, posY);
+        ctx.stroke();
+
+        // Gambar "Astronot" (Titik Cahaya)
+        ctx.fillStyle = "white";
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = "cyan";
+        ctx.beginPath();
+        ctx.arc(posX, posY, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        if (multiplier >= crashPoint) {
+            multDisplay.style.color = "var(--loss)";
+            addHistory(parseFloat(crashPoint), false);
+            finishGame();
+        } else {
+            requestAnimationFrame(animate);
+        }
+    }
+</script>
+</body>
+</html>
